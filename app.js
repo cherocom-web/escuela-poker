@@ -3,6 +3,7 @@ import { net, start, get, post, connect, listen as subscribe } from './net.js';
 import { RANKING, STEPS, TERMS, QUIZ } from './lessons.js';
 import blackjack, { BJ_QUIZ } from './blackjack-ui.js';
 import caribe, { CAR_QUIZ } from './caribe-ui.js';
+import estudio, { equityVs, range, finals, outsVs } from './estudio-ui.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const main = $('#main'), dlg = $('#dlg');
@@ -127,9 +128,9 @@ const views = {
 
   aprender(a, b) {
     const game = GAMES[a] ? a : '', G = GAMES[game], sub = (game ? b : a) || 'reglas', base = game ? `#/aprender/${game}/` : '#/aprender/';
-    const tabs = [['reglas', 'Reglas'], ['entrenar', 'Entrenar'], ['calculadora', 'Calculadora']];
+    const tabs = [['reglas', 'Reglas'], ['entrenar', 'Entrenar'], ['calculadora', 'Calculadora'], ...(game ? [] : [['probabilidades', 'Probabilidades']]), ['glosario', 'Glosario']];
     main.innerHTML = page('aprender', 'Aprender', `${gameSeg('aprender', game)}<nav class="tabs" aria-label="Aprender">${tabs.map(([k, t]) => `<a href="${base}${k}" ${k === sub ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`, '<div id="sub"></div>');
-    const pages = { reglas: G.ui.rules, entrenar: el => train(el, game), calculadora: G.ui.calc };
+    const pages = { reglas: G.ui.rules, entrenar: el => train(el, game), calculadora: G.ui.calc, glosario: el => est.glossary(el, game), ...(game ? {} : { probabilidades: est.odds }) };
     (pages[sub] || pages.reglas)($('#sub'));
   },
 
@@ -234,7 +235,7 @@ function rules(el) {
   let k = 0; const hero = parse('Ah Jh'), riv = parse('Kd Qc'), board = parse('Kh 7h 2c 4s 9h');
   el.innerHTML = `<section class="walk"><div class="felt" id="wk"></div></section><section><h2>Qué mano gana</h2><p class="lead">De mayor a menor. El porcentaje indica cada cuánto es tu mejor jugada con las siete cartas.</p>
     <ol class="rank">${RANKING.map(([n, c, d, p]) => `<li><div class="cs">${cards(parse(c), 'mini')}</div><div><h3>${n}</h3><p>${d}</p></div><b>${p}</b></li>`).join('')}</ol></section>
-    <section><h2>Palabras de la mesa</h2><dl class="terms">${TERMS.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section><section class="next"><h2>¿Listo para probar?</h2><div class="row"><a class="btn" href="#/aprender/entrenar">Hacer ejercicios</a><button class="btn quiet" data-do="practice">Jugar con bots</button></div></section>`;
+    <section><h2>Palabras de la mesa</h2><dl class="terms">${TERMS.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p class="gl-more"><a href="#/aprender/glosario">Ver todas las palabras</a></p></section><section class="next"><h2>¿Listo para probar?</h2><div class="row"><a class="btn" href="#/aprender/entrenar">Hacer ejercicios</a><button class="btn quiet" data-do="practice">Jugar con bots</button></div></section>`;
   const paint = () => {
     const s = STEPS[k], b = board.slice(0, s.n), eq = s.n >= 3 ? exactEquity(hero, riv, b) : null;
     $('#wk').innerHTML = `<div class="walk-t"><h2>Una mano, paso a paso</h2><h3>${k + 1}. ${s.t}</h3><p aria-live="polite">${s.x}</p><div class="row"><button class="btn quiet" data-do="step" data-v="-1" ${k ? '' : 'disabled'}>Anterior</button><button class="btn" data-do="step" data-v="1">${k === STEPS.length - 1 ? 'Volver a empezar' : 'Siguiente'}</button></div></div>
@@ -253,21 +254,27 @@ function train(el, game) {
   Object.assign(local, { quiz(b) { done = Number(b.dataset.v); n++; const good = done === q[2]; if (good) ok++; recordQuiz(good, game || undefined); paint(); $('[data-do=quiz-next]').focus(); }, 'quiz-next'() { next(); paint(); $('#qz .opt').focus(); } });
 }
 function calc(el) {
-  let hand = parse('Ah Kh'), board = [], riv = 1;
-  el.innerHTML = `<div class="split calc"><section class="panel"><h2>Toca tus dos cartas y luego las de la mesa</h2><div class="deck" id="deck"></div></section><section class="felt"><div id="cr"></div>
-    <label>Rivales<select id="rv">${[1, 2, 3, 4, 5].map(n => `<option>${n}</option>`).join('')}</select></label><div class="two"><label>Bote, con la apuesta<input id="pt" type="number" inputmode="numeric" min="0" value="100"></label><label>Te cuesta pagar<input id="pc" type="number" inputmode="numeric" min="0" value="50"></label></div><p id="po" role="status"></p><button class="btn quiet" data-do="calc-clear">Borrar cartas</button></section></div>`;
-  let eq = null;
+  let hand = parse('Ah Kh'), rival = [], board = [], vs = '1', eq = null;
+  const one = () => vs === 'x', RIV = [['1', 'Uno al azar'], ['2', 'Dos al azar'], ['3', 'Tres al azar'], ['4', 'Cuatro al azar'], ['5', 'Cinco al azar'], ['x', 'Una mano concreta'], ['r10', 'Uno muy fuerte: mejor 10 %'], ['r25', 'Uno fuerte: mejor 25 %'], ['r50', 'Uno normal: mejor 50 %']];
+  el.innerHTML = `<div class="split calc"><section class="panel"><h2 id="ch"></h2><div class="deck" id="deck"></div></section><section class="felt"><div id="cr"></div>
+    <label>Rivales<select id="rv">${RIV.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label><div class="two"><label>Bote, con la apuesta<input id="pt" type="number" inputmode="numeric" min="0" value="100"></label><label>Te cuesta pagar<input id="pc" type="number" inputmode="numeric" min="0" value="50"></label></div><p id="po" role="status"></p><div id="cf"></div><button class="btn quiet" data-do="calc-clear">Borrar cartas</button></section></div>${est.outsHTML()}`;
   const odds = () => { const p = Math.max(0, +$('#pt').value || 0), c = Math.max(0, +$('#pc').value || 0), need = c / (p + c || 1);
-    $('#po').innerHTML = eq === null ? 'Elige tus dos cartas para ver el resultado.' : !c ? 'Si no cuesta nada, sigue en la mano.' : `Necesitas el <b>${pct(need, 1)}</b>. ${eq > need ? 'Pagar sale a cuenta.' : 'No compensa pagar.'}`; };
+    $('#po').innerHTML = eq === null ? 'Elige las cartas que faltan para ver el resultado.' : !c ? 'Si no cuesta nada, sigue en la mano.' : `Necesitas el <b>${pct(need, 1)}</b>. ${eq > need ? 'Pagar sale a cuenta.' : 'No compensa pagar.'}`; };
   const paint = () => {
-    const used = [...hand, ...board];
+    const used = [...hand, ...rival, ...board], ghost = n => card(null, 'ghost').repeat(n), full = hand.length === 2 && (!one() || rival.length === 2);
+    $('#ch').textContent = one() ? 'Toca tus dos cartas, las dos del rival y luego las de la mesa' : 'Toca tus dos cartas y luego las de la mesa';
     $('#deck').innerHTML = [0, 1, 2, 3].map(s => `<div>${RANKS.map((_, r) => 12 - r).map(r => { const c = r * 4 + s; return `<button class="pick s${s}" data-do="pick" data-c="${c}" aria-pressed="${used.includes(c)}" aria-label="${cardName(c)}"><b>${RANKS[r]}</b>${SUITS[s]}\uFE0E</button>`; }).join('')}</div>`).join('');
-    const ready = hand.length === 2 && (board.length === 0 || board.length >= 3); eq = ready ? equity(hand, board, riv, 20000) : null;
-    $('#cr').innerHTML = `<div class="spot-cards"><div><span>Tú</span><div class="cs">${cards(hand)}${card(null, 'ghost').repeat(2 - hand.length)}</div></div><div><span>Mesa</span><div class="cs">${cards(board)}${card(null, 'ghost').repeat(5 - board.length)}</div></div></div><p class="huge">${eq === null ? '–' : pct(eq, 1)}</p><p>${eq === null ? hand.length < 2 ? 'Faltan tus cartas.' : 'El flop son tres cartas. Completa las que faltan.' : `del bote ganas de media contra ${plural(riv, 'rival', 'rivales')} con cartas al azar. ${describeCards(used)}.`}</p>`;
+    const ready = full && (board.length === 0 || board.length >= 3);
+    eq = !ready ? null : one() ? board.length ? exactEquity(hand, rival, board) : equityVs(hand, board, [rival], 40000) : vs[0] === 'r' ? equityVs(hand, board, range(+vs.slice(1))) : equity(hand, board, +vs, 20000);
+    const outs = ready && one() && board.length >= 3 && board.length < 5 ? outsVs(hand, rival, board) : undefined;
+    const who = one() ? 'contra esa mano' : vs[0] === 'r' ? `contra un rival que solo juega sus mejores ${vs.slice(1)} de cada 100 manos` : `contra ${plural(+vs, 'rival', 'rivales')} con cartas al azar`;
+    $('#cr').innerHTML = `<div class="spot-cards"><div><span>Tú</span><div class="cs">${cards(hand)}${ghost(2 - hand.length)}</div></div>${one() ? `<div><span>Rival</span><div class="cs">${cards(rival)}${ghost(2 - rival.length)}</div></div>` : ''}<div><span>Mesa</span><div class="cs">${cards(board)}${ghost(5 - board.length)}</div></div></div><p class="huge">${eq === null ? '–' : pct(eq, 1)}</p><p>${eq === null ? hand.length < 2 ? 'Faltan tus cartas.' : !full ? 'Faltan las cartas del rival.' : 'El flop son tres cartas. Completa las que faltan.' : `del bote ganas de media ${who}. ${describeCards([...hand, ...board])}.`}</p>
+      ${outs === undefined ? '' : outs === null ? '<p>Ahora mismo vas por delante.</p>' : outs.length ? `<p>${outs.length === 1 ? 'Una carta te pone' : `${outs.length} cartas te ponen`} por delante si ${outs.length === 1 ? 'sale' : 'salen'} ahora:</p><div class="cs wrap-c">${cards(outs, 'mini')}</div>` : '<p>Ninguna carta te pone por delante en la próxima.</p>'}`;
+    $('#cf').innerHTML = hand.length === 2 && (board.length === 0 || board.length >= 3) && board.length < 5 ? est.finalsHTML(finals(hand, board)) : '';
     odds();
   };
-  paint(); $('#rv').onchange = e => { riv = +e.target.value; paint(); }; $('#pt').oninput = $('#pc').oninput = odds;
-  Object.assign(local, { pick(b) { const c = +b.dataset.c; if (hand.includes(c)) hand = hand.filter(x => x !== c); else if (board.includes(c)) board = board.filter(x => x !== c); else if (hand.length < 2) hand.push(c); else if (board.length < 5) board.push(c); else return toast('Ya están las siete cartas. Toca una para quitarla'); paint(); $(`[data-c="${c}"]`).focus(); }, 'calc-clear'() { hand = []; board = []; paint(); } });
+  paint(); $('#rv').onchange = e => { vs = e.target.value; if (!one()) rival = []; else if (board.length) { board = []; toast('Elige las cartas del rival y después las de la mesa'); } paint(); }; $('#pt').oninput = $('#pc').oninput = odds;
+  Object.assign(local, est.outs(), { pick(b) { const c = +b.dataset.c, all = [hand, rival, board], at = all.find(l => l.includes(c)); if (at) at.splice(at.indexOf(c), 1); else if (hand.length < 2) hand.push(c); else if (one() && rival.length < 2) rival.push(c); else if (board.length < 5) board.push(c); else return toast('Ya están todas las cartas. Toca una para quitarla'); paint(); $(`[data-c="${c}"]`).focus(); }, 'calc-clear'() { hand = []; rival = []; board = []; paint(); } });
 }
 
 // ---------- mesa ----------
@@ -351,7 +358,7 @@ const actions = {
   async copy(b) { const u = `${location.origin}/#/mesa/${b.dataset.c}`; try { await navigator.clipboard.writeText(u); toast('Enlace copiado. Envíaselo a tus amigos'); } catch { toast(u); } }
 };
 const kit = { $, esc, nf, pct, signed, plural, card, cards, post, toast, setLocal: o => Object.assign(local, o), table: () => table, quiz: recordQuiz, avatar };
-const bj = blackjack(kit), car = caribe(kit);
+const bj = blackjack(kit), car = caribe(kit), est = estudio(kit);
 Object.assign(actions, bj.actions, car.actions);
 const GAMES = {
   '': { name: 'Póker', quiz: QUIZ, spot: 'spot', me: 'me', ranking: 'ranking', ui: { rules, calc, spotHTML, statTiles: pokerTiles } },
