@@ -48,7 +48,7 @@ export class CaribbeanTable extends BlackjackTable {
       const s = this.seats[i]; if (!s?.inHand || s.done) continue;
       if (s.leaving || s.away) { this.fold(s); continue; }
       this.toAct = i;
-      if (s.bot) this.schedule(700 + randomInt(500), () => this.toAct === i && this.act(i, simple(s.cards)));
+      if (s.bot) this.schedule(700 + randomInt(500), () => this.toAct === i && this.act(i, this.level === 1 && randomInt(3) === 0 ? 'raise' : this.level === 3 ? best(s.cards, this.dealer[0]) : simple(s.cards)));
       else { this.deadline = Date.now() + TURN_MS; this.schedule(TURN_MS + 500, () => this.timeout(i)); }
       return this.changed();
     }

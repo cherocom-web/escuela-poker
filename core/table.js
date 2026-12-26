@@ -1,5 +1,6 @@
 import { randomInt } from './random.js';
-import { score, describe, equity } from '../poker.js';
+import { score, describe } from '../poker.js';
+import { decide } from './bot.js';
 
 export const TURN_MS = 30000;
 const BOT_NAMES = ['Aina', 'Lluc', 'Marga', 'Biel', 'Neus', 'Pere', 'Joana'];
@@ -25,8 +26,8 @@ export function buildPots(players) {
 }
 
 export class Table {
-  constructor({ code, name, sb = 5, bb = 10, size = 6, bots = 0, coach = false, isPublic = true, owner }, hooks = {}) {
-    Object.assign(this, { code, name, sb, bb, size, coach, isPublic, owner, hooks });
+  constructor({ code, name, sb = 5, bb = 10, size = 6, bots = 0, coach = false, isPublic = true, level = 2, owner }, hooks = {}) {
+    Object.assign(this, { code, name, sb, bb, size, coach, isPublic, level, owner, hooks });
     this.seats = Array(size).fill(null);
     this.street = 'waiting'; this.board = []; this.button = -1; this.toAct = -1;
     this.currentBet = 0; this.lastRaise = bb; this.handNo = 0; this.seq = 0;
@@ -86,7 +87,7 @@ export class Table {
     if (s.stack < this.buyIn) s.stack = this.buyIn;
     this.kick(); this.changed();
   }
-  say(name, text) { this.chat.push({ name, text }); this.chat = this.chat.slice(-30); this.changed(); }
+  say(name, text, pid, id) { this.chat.push({ id, name, text, pid }); this.chat = this.chat.slice(-30); this.changed(); }
   note(t) { this.log.push(t); if (this.log.length > 80) this.log.shift(); }
   changed() { this.seq++; this.hooks.onChange?.(this); }
   schedule(ms, fn) { clearTimeout(this.timer); this.timer = setTimeout(fn, ms); this.timer.unref?.(); }
@@ -106,7 +107,7 @@ export class Table {
       if (!s) return;
       if (s.leaving) { this.seats[i] = null; return; }
       if (s.bot && s.stack < this.bb * 5) s.stack = this.buyIn;
-      Object.assign(s, { cards: [], bet: 0, total: 0, folded: true, allin: false, acted: false, inHand: false, last: '', won: 0, shown: false, handName: '', vpip: false, pfr: false });
+      Object.assign(s, { cards: [], bet: 0, total: 0, folded: true, allin: false, acted: false, inHand: false, last: '', won: 0, shown: false, handName: '', vpip: false, pfr: false, push: 0 });
     });
     this.board = []; this.result = null; this.toAct = -1; this.currentBet = 0; this.log = [];
     const ready = s => s.stack > 0 && !s.away;
@@ -160,7 +161,7 @@ export class Table {
         for (const o of this.seats) if (o && o !== s) o.acted = false;
       }
       this.currentBet = to;
-      if (this.street === 'preflop') { s.vpip = true; s.pfr = true; }
+      if (this.street === 'preflop') { s.vpip = true; s.pfr = true; } else s.push++;
       s.last = s.allin ? 'All-in' : opening ? `Apuesta ${to}` : `Sube a ${to}`;
       this.note(`${s.name} ${opening ? 'apuesta' : 'sube a'} ${to}${s.allin ? ', all-in' : ''}.`);
     } else throw new Error('Acción desconocida');
@@ -229,18 +230,11 @@ export class Table {
   }
   botAct(i) {
     const s = this.seats[i]; if (!s || this.toAct !== i || this.dead) return;
-    const L = this.legal(i), pot = this.pot(), rivals = this.contenders().length - 1, r = Math.random();
-    const eq = equity(s.cards, this.board, rivals, 300) + (Math.random() - .5) * .1;
-    const strong = Math.min(.72, 1.55 / (rivals + 1));
-    const raiseTo = f => Math.max(L.minTo, Math.min(L.maxTo, Math.round((this.currentBet + (pot + L.toCall) * f) / this.sb) * this.sb));
-    if (L.toCall === 0) return L.canRaise && (eq > strong ? r < .8 : r < .08) ? this.act(i, 'raise', raiseTo(.5 + r * .3)) : this.act(i, 'check');
-    const odds = L.toCall / (pot + L.toCall), fear = .14 * Math.min(1, L.toCall / (this.bb * 12));
-    if (L.canRaise && eq > strong + .08 && r < .45) return this.act(i, 'raise', raiseTo(.7));
-    this.act(i, eq - fear > odds + .02 ? 'call' : 'fold');
+    this.act(i, ...decide(this, i, s.level || this.level));
   }
 
   summary() {
-    return { game: 'poker', code: this.code, name: this.name, sb: this.sb, bb: this.bb, size: this.size, coach: this.coach,
+    return { game: 'poker', code: this.code, name: this.name, sb: this.sb, bb: this.bb, size: this.size, coach: this.coach, level: this.level,
       people: this.humans.length, bots: this.seats.filter(s => s?.bot).length };
   }
   /** Lo que ve un jugador: nunca incluye las cartas tapadas de los demás. */
@@ -249,7 +243,7 @@ export class Table {
     return {
       ...this.summary(), buyIn: this.buyIn, street: this.street, board: this.board, pot: this.live ? this.pot() : this.result?.pot || 0,
       currentBet: this.currentBet, toAct: this.toAct, turnMs: this.toAct >= 0 && !this.seats[this.toAct].bot ? Math.max(0, this.deadline - Date.now()) : 0,
-      button: this.button, handNo: this.handNo, seq: this.seq, result: this.result, log: this.log, chat: this.chat, you,
+      button: this.button, handNo: this.handNo, seq: this.seq, result: this.result, log: this.log, chat: this.chat.map(c => ({ id: c.id, name: c.name, text: c.text, me: c.pid === pid })), you,
       legal: you >= 0 && this.toAct === you ? this.legal(you) : null,
       seats: this.seats.map((s, i) => s && ({ name: s.name, bot: !!s.bot, stack: s.stack, bet: s.bet, folded: s.folded, allin: s.allin, away: s.away,
         inHand: s.inHand, last: s.last, won: s.won, handName: s.handName, cards: s.inHand && (i === you || s.shown) ? s.cards : null }))

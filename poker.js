@@ -3,8 +3,8 @@
 export const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
 export const SUITS = ['♠','♥','♦','♣'];
 export const SUIT_NAMES = ['picas','corazones','diamantes','tréboles'];
-const PLURAL = ['doses','treses','cuatros','cincos','seises','sietes','ochos','nueves','dieces','jotas','reinas','reyes','ases'];
-const SINGULAR = ['dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','jota','reina','rey','as'];
+export const PLURAL = ['doses','treses','cuatros','cincos','seises','sietes','ochos','nueves','dieces','jotas','reinas','reyes','ases'];
+export const SINGULAR = ['dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','jota','reina','rey','as'];
 export const HANDS = ['Carta alta','Pareja','Doble pareja','Trío','Escalera','Color','Full house','Póker','Escalera de color'];
 
 export const cardName = c => `${SINGULAR[c >> 2]} de ${SUIT_NAMES[c & 3]}`;

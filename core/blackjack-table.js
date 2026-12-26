@@ -82,7 +82,7 @@ export class BlackjackTable extends Table {
     if (type === 'bet') {
       if (this.street !== 'betting' || s.inHand) throw new Error('Ahora no se puede apostar');
       const n = Number(amount);
-      if (!Number.isInteger(n) || n < this.minBet || n > this.maxBet || n % this.bb) throw new Error(`Apuesta entre ${this.minBet} y ${this.maxBet}, de ${this.bb} en ${this.bb}`);
+      if (!Number.isInteger(n) || n < this.minBet || n > this.maxBet || n % this.bb) throw new Error(`Apuesta entre ${this.minBet} y ${this.maxBet}, en múltiplos de ${this.bb}`);
       if (n > s.stack) throw new Error('No tienes tantas fichas');
       s.away = false; this.place(s, n); this.checkBets(); return this.changed();
     }
@@ -116,7 +116,7 @@ export class BlackjackTable extends Table {
         if (total(h.cards).total >= 21 || s.leaving || s.away) h.done = true;
         if (h.done) continue;
         this.toAct = i; this.hand = k;
-        if (s.bot) this.schedule(800 + randomInt(600), () => this.toAct === i && this.act(i, evaluate(h.cards, this.dealer[0], this.legal(i))[0].move));
+        if (s.bot) this.schedule(800 + randomInt(600), () => this.toAct === i && this.act(i, this.botMove(h, i)));
         else { this.deadline = Date.now() + TURN_MS; this.schedule(TURN_MS + 500, () => this.timeout(i)); }
         return this.changed();
       }
@@ -125,6 +125,11 @@ export class BlackjackTable extends Table {
   }
   timeout(i) { const s = this.seats[i]; if (!s || this.toAct !== i) return; if (++s.timeouts >= 2) s.away = true; this.act(i, 'stand'); }
 
+  /** Fácil imita a la banca; normal se equivoca una de cada seis veces; difícil elige siempre lo mejor. */
+  botMove(h, i) {
+    const dealerLike = total(h.cards).total < 17 ? 'hit' : 'stand';
+    return this.level === 1 || this.level === 2 && randomInt(6) === 0 ? dealerLike : evaluate(h.cards, this.dealer[0], this.legal(i))[0].move;
+  }
   natural(h) { return !h.split && isBlackjack(h.cards); }
   dealerStep() {
     if (this.dead || this.street !== 'dealer') return;

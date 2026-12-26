@@ -1,9 +1,9 @@
 // Reglas del póker caribeño (en la mesa del casino, «Póker sin descarte»). Las comparten servidor y navegador.
 import { score, category, describe, parse, deckWithout } from './poker.js';
 
-/** Premios de la segunda apuesta. Son los habituales de este juego: el cartel de cada mesa manda. */
-export const PAYS = [['Escalera real', 100], ['Escalera de color', 50], ['Póker', 20], ['Full', 7], ['Color', 5], ['Escalera', 4], ['Trío', 3], ['Doble pareja', 2], ['Pareja o as y rey', 1]];
-const MULT = [1, 1, 2, 3, 4, 5, 7, 20, 50], ROYAL = score(parse('As Ks Qs Js 10s'));
+/** Premios de la segunda apuesta. Los fija el Catálogo de juegos de las Illes Balears (Orden de 30/12/2005, epígrafe 11). */
+export const PAYS = [['Escalera real', 100], ['Escalera de color', 25], ['Póker', 20], ['Full', 7], ['Color', 5], ['Escalera', 4], ['Trío', 3], ['Doble pareja', 2], ['Pareja o as y rey', 1]];
+const MULT = [1, 1, 2, 3, 4, 5, 7, 20, 25], ROYAL = score(parse('As Ks Qs Js 10s'));
 const AK = score(parse('As Kh 4d 3c 2s')), PAIR = score(parse('2s 2h 5d 4c 3s')), AKJ83 = score(parse('As Kh Jd 8c 3s'));
 export const payOf = s => s >= ROYAL ? 100 : MULT[category(s)];
 /** La banca solo juega con as y rey, o algo mejor. */

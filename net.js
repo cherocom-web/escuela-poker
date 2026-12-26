@@ -1,7 +1,10 @@
 // Habla con el servidor de la escuela. Si la página se abre sin servidor (la app de Android),
 // monta la misma escuela dentro del dispositivo y guarda los datos en él.
 // <meta name="modo" content="local">: web estática (GitHub Pages), sin servidor detrás.
-export const net = { local: false, pages: !!document.querySelector('meta[name=modo][content=local]'), app: /EscuelaApp/.test(navigator.userAgent) };
+import { tx, tr } from './i18n.js';
+export const net = { local: false, pages: !!document.querySelector('meta[name=modo][content=local]'), app: /EscuelaApp/.test(navigator.userAgent),
+  /** Dirección de la escuela online, si ya se sabe al preparar la app. */
+  home: document.querySelector('meta[name=servidor]')?.content || '' };
 let school = null, user = null, store = null;
 const copy = v => JSON.parse(JSON.stringify(v ?? null));
 
@@ -21,16 +24,18 @@ export async function start() {
 }
 export async function get(k) {
   if (net.local) return copy(school.GET[k](user));
-  const r = await fetch('api/' + k), v = await r.json(); if (!r.ok) throw new Error(v.error); return v;
+  const r = await fetch('api/' + k), v = await r.json(); if (!r.ok) throw new Error(tr(v.error)); return v;
 }
 export async function post(k, body = {}) {
   if (net.local) {
-    if (k === 'enter') { user = school.enter('yo', body); user.admin = true; store.save(); return copy(school.GET.me(user)); }
-    return copy(school.POST[k](user, copy(body)) ?? { ok: true });
+    if (k === 'enter') { try { user = school.enter('yo', body); } catch (e) { throw new Error(tr(e.message)); } user.admin = true; store.save(); return copy(school.GET.me(user)); }
+    let r; try { r = copy(school.POST[k](user, copy(body)) ?? { ok: true }); } catch (e) { throw new Error(tr(e.message)); }
+    if (k === 'erase' || k === 'logout') user = null;
+    return r;
   }
   let r; try { r = await fetch('api/' + k, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
-  catch { throw new Error('Sin conexión con el servidor'); }
-  const v = await r.json(); if (!r.ok) throw new Error(v.error); return v;
+  catch { throw new Error(tx('Sin conexión con el servidor')); }
+  const v = await r.json(); if (!r.ok) throw new Error(tr(v.error)); return v;
 }
 /** on: { changed(tipo), table(vista), gone() }. Devuelve la función para dejar de escuchar. */
 export function listen(code, on) {
@@ -40,15 +45,21 @@ export function listen(code, on) {
     return () => { open = false; stop(); };
   }
   const s = new EventSource('api/stream' + (code ? '?table=' + encodeURIComponent(code) : ''));
-  for (const ev of ['changed', 'table']) s.addEventListener(ev, e => on[ev](JSON.parse(e.data)));
-  s.onerror = () => { if (s.readyState === 2 && code) on.gone(); };
+  for (const ev of ['changed', 'table', 'voice', 'signal']) s.addEventListener(ev, e => on[ev](JSON.parse(e.data)));
+  s.addEventListener('bye', () => location.reload());
+  s.onopen = () => on.online?.(true);
+  s.onerror = async () => {
+    on.online?.(false); if (s.readyState !== 2) return; // si no se ha cerrado, el navegador vuelve a intentarlo solo
+    // Cerrada del todo: o la mesa ya no existe o el servidor está arrancando
+    const r = await fetch('api/me').catch(() => null); if (r?.ok && code) on.gone(); else setTimeout(() => on.retry?.(), 3000);
+  };
   return () => s.close();
 }
 /** Abre la escuela de un servidor. Acepta "192.168.1.20:3000" o "escuela.example.com". */
 export function connect(address) {
   let a = address.trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(a)) a = (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a) ? 'http://' : 'https://') + a;
-  let u; try { u = new URL(a); } catch { throw new Error('Esa dirección no es válida'); }
+  let u; try { u = new URL(a); } catch { throw new Error(tx('Esa dirección no es válida')); }
   try { localStorage.setItem('servidor', u.origin); } catch {}
   location.href = net.app ? 'escuela://conectar?u=' + encodeURIComponent(u.origin) : u.origin;
 }

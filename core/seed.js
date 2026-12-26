@@ -1,13 +1,8 @@
-// Eventos de blackjack añadidos en la versión 2. Las dos primeras fechas son las publicadas por el casino.
-const blackjackEvents = () => [
-  { id: 'pub2', title: 'Torneo de Blackjack', type: 'Blackjack', date: '2026-03-30', time: '', price: '', info: 'Fecha publicada en el formulario de registro de casinomenorca.es.', going: {} },
-  { id: 'pub3', title: 'Torneo de Blackjack', type: 'Blackjack', date: '2026-04-15', time: '', price: '', info: 'Fecha publicada en el formulario de registro de casinomenorca.es.', going: {} },
-  { id: 'ej4', title: 'Noche de Blackjack', type: 'Blackjack', weekday: 5, time: '21:00', price: '', info: 'Mesa para principiantes y habituales.', sample: true, going: {} }
-];
+// Todavía no hay eventos reales: los de arranque son ejemplos y van marcados como tales.
+const blackjackEvents = () => [{ id: 'ej4', title: 'Noche de Blackjack', type: 'Blackjack', weekday: 5, time: '21:00', price: '', info: 'Mesa para principiantes y habituales.', sample: true, going: {} }];
 const base = () => ({
   users: {}, games: [],
   events: [
-    { id: 'pub1', title: 'Torneo de Póker', type: 'Torneo', date: '2026-04-24', time: '', price: '', info: 'Fecha publicada en el formulario de registro de casinomenorca.es.', going: {} },
     { id: 'ej1', title: 'Clase para principiantes', type: 'Clase', weekday: 2, time: '19:00', price: 'Gratis', info: 'Reglas, ranking de manos y unas manos guiadas.', sample: true, going: {} },
     { id: 'ej2', title: "Torneo semanal Texas Hold'em", type: 'Torneo', weekday: 4, time: '21:00', price: '', info: 'Ciegas progresivas.', sample: true, going: {} },
     { id: 'ej3', title: 'Mesa de cash', type: 'Cash', weekday: 6, time: '22:00', price: '', info: 'Mesa abierta: entras y sales cuando quieras.', sample: true, going: {} }
@@ -25,5 +20,13 @@ const base = () => ({
 export function prepare(data) {
   data ??= base();
   if (!data.v) { data.events.push(...blackjackEvents()); data.v = 2; }
+  // Versión 3: fuera las fechas de 2026 que ya pasaron, y nadie queda apuntado a un ejemplo
+  if (data.v < 3) { data.events = data.events.filter(e => !['pub1', 'pub2', 'pub3'].includes(e.id)); for (const e of data.events) if (e.sample) e.going = {}; data.v = 3; }
+  // Versión 4: cada persona tiene su ficha y aparte van sus sesiones, para poder entrar desde varios dispositivos
+  if (data.v < 4) {
+    const users = {}; data.sessions = {};
+    for (const [k, u] of Object.entries(data.users)) { users[u.id] = u; data.sessions[k] = { u: u.id, at: Date.now() }; }
+    data.users = users; data.reports = []; data.v = 4;
+  }
   return data;
 }

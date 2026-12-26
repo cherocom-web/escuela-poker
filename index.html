@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Escuela de Póker y Blackjack · Casino Menorca</title>
 <meta name="description" content="Aprende Texas Hold'em, póker caribeño y blackjack jugando con fichas ficticias, calcula tus manos y consulta la agenda.">
+<meta name="servidor" content="">
 <meta name="modo" content="local">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'">
 <link rel="canonical" href="https://cherocom-web.github.io/escuela-poker/">
 <meta property="og:type" content="website"><meta property="og:locale" content="es_ES"><meta property="og:url" content="https://cherocom-web.github.io/escuela-poker/">
-<meta property="og:title" content="Escuela de Póker y Blackjack"><meta property="og:description" content="Aprende las reglas y juega gratis con fichas ficticias.">
+<meta property="og:title" content="Escuela de Póker y Blackjack"><meta property="og:description" content="Reglas y ejercicios con fichas sin valor. Solo para mayores de 18 años.">
 <meta property="og:image" content="https://cherocom-web.github.io/escuela-poker/vista-previa.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#343432">
@@ -29,14 +32,14 @@
   <a href="#/agenda"><i>♥&#xFE0E;</i>Agenda</a>
   <a href="#/comunidad"><i>♣&#xFE0E;</i>Comunidad</a>
   <a href="#/estadisticas"><i>◆&#xFE0E;</i><span>Datos</span></a>
-</nav><button class="who" id="who" data-do="who">Entrar</button></header>
+</nav><span class="lang"><select id="lang" data-lang aria-label="Idioma"></select></span><button class="who" id="who" data-do="who">Entrar</button></header>
 <main id="main" tabindex="-1"><noscript>Esta app necesita JavaScript.</noscript></main>
 <footer class="foot"><div class="cols">
-  <div><img src="arte/cm-claro.png" alt="" width="66" height="70"><p>Aprende a jugar al póker y al blackjack con fichas ficticias, sin dinero ni premios.</p></div>
+  <div><img src="arte/cm-claro.png" alt="" width="66" height="70"><p>Aprende a jugar al póker y al blackjack con fichas ficticias, sin dinero ni premios. Las fichas no tienen valor.</p></div>
   <div><h2>Escuela</h2><a href="#/jugar">Jugar</a><a href="#/aprender">Aprender</a><a href="#/agenda">Agenda</a><a href="#/comunidad">Comunidad</a></div>
-  <div><h2>Información</h2><a href="https://www.jugarbien.es" target="_blank" rel="noopener">Juego responsable</a><a href="https://casinomenorca.es/" target="_blank" rel="noopener">Web del casino</a><a href="EscuelaPoker.apk" download>App para Android</a><button class="link" id="f-admin" data-do="admin">Gestión</button><a id="f-local" href="escuela://local" hidden>Volver al modo sin conexión</a></div>
+  <div><h2>Información</h2><a href="#/legal/responsable">Juego responsable</a><a href="#/legal/privacidad">Privacidad</a><a href="#/legal/aviso">Aviso legal</a><a href="https://casinomenorca.es/" target="_blank" rel="noopener">Web del casino</a><a href="EscuelaPoker.apk" download>App para Android</a><button class="link" id="f-admin" data-do="admin">Gestión</button><a id="f-local" href="escuela://local" hidden>Volver al modo sin conexión</a></div>
   <div><h2>Ubicación</h2><p>Moll de Llevant, 287<br>07701 Mahón, Illes Balears</p><p>Todos los días, de 16:00 a 04:00</p><a href="tel:+34971364962">971 36 49 62</a></div>
-</div><p class="end">Solo para mayores de 18 años. Juega con responsabilidad. La información oficial del casino está en <a href="https://casinomenorca.es/" target="_blank" rel="noopener">casinomenorca.es</a>.</p></footer>
+</div><p class="end"><b class="age">+18</b> El juego abusivo perjudica la salud y puede producir ludopatía. La práctica del juego está prohibida a las personas menores de edad. Ayuda gratuita: <a href="tel:900200225">900 200 225</a></p></footer>
 <dialog id="dlg" aria-labelledby="dlg-t"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body>
