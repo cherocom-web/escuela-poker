@@ -2,6 +2,7 @@
 import { randomId as id, randomInt } from './random.js';
 import { Table } from './table.js';
 import { BlackjackTable } from './blackjack-table.js';
+import { CaribbeanTable } from './caribbean-table.js';
 
 export class Oops extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
 const text = (v, min, max, what) => {
@@ -18,8 +19,11 @@ const db = store.data, tables = new Map(), streams = new Set();
 // ---------- tiempo real ----------
 const broadcast = what => { for (const s of streams) s.send('changed', what); };
 const connected = (pid, code) => [...streams].some(s => s.user.id === pid && s.code === code);
-const emptyBj = () => ({ hands: 0, won: 0, push: 0, net: 0, best: 0, blackjacks: 0, moves: 0, movesOk: 0, quiz: 0, quizOk: 0, curve: [] });
-const bjOf = u => u.bj ||= emptyBj();
+// Juegos contra la banca. En el caribeño, «blackjacks» cuenta los tríos o mejores
+const emptyBank = () => ({ hands: 0, won: 0, push: 0, net: 0, best: 0, blackjacks: 0, moves: 0, movesOk: 0, quiz: 0, quizOk: 0, curve: [] });
+const bjOf = u => u.bj ||= emptyBank(), carOf = u => u.caribe ||= emptyBank();
+const statsOf = (u, game) => game === 'blackjack' ? bjOf(u) : game === 'caribe' ? carOf(u) : u.stats;
+const rank = (u, of) => Object.values(db.users).map(x => [x, of(x)]).filter(([, s]) => s?.hands > 0).map(([x, s]) => ({ name: x.name, me: x === u, hands: s.hands, won: s.won, net: s.net })).sort((a, b) => b.net - a.net).slice(0, 50);
 function gameOf(t, at) {
   let g = db.games.find(x => x.id === t.gameId);
   if (!g) { t.gameId = id(); g = { id: t.gameId, kind: t.summary().game, table: t.name, start: at, hands: [], count: 0, net: {} }; db.games.push(g); db.games = db.games.slice(-300); }
@@ -32,9 +36,9 @@ const hooks = {
       if (p.bot) continue;
       g.net[p.pid] = (g.net[p.pid] || 0) + p.net;
       const u = userById(p.pid); if (!u) continue;
-      const s = bjOf(u); s.hands++; s.net += p.net; s.moves += p.moves; s.movesOk += p.movesOk;
+      const s = statsOf(u, g.kind); s.hands++; s.net += p.net; s.moves += p.moves; s.movesOk += p.movesOk;
       if (p.net > 0) { s.won++; s.best = Math.max(s.best, p.net); } else if (p.net === 0) s.push++;
-      if (p.blackjack) s.blackjacks++;
+      if (p.blackjack || p.special) s.blackjacks++;
       s.curve.push(s.net); s.curve = s.curve.slice(-200);
     }
     store.save(); broadcast('stats');
@@ -80,12 +84,14 @@ const GET = {
   stats: u => ({
     me: u ? { name: u.name, ...u.stats } : null,
     bj: u ? bjOf(u) : null,
-    bjRanking: Object.values(db.users).filter(x => x.bj?.hands > 0).map(x => ({ name: x.name, me: x === u, hands: x.bj.hands, won: x.bj.won, net: x.bj.net })).sort((a, b) => b.net - a.net).slice(0, 50),
-    ranking: Object.values(db.users).filter(x => x.stats.hands > 0).map(x => ({ name: x.name, me: x === u, hands: x.stats.hands, won: x.stats.won, net: x.stats.net })).sort((a, b) => b.net - a.net).slice(0, 50),
+    caribe: u ? carOf(u) : null,
+    bjRanking: rank(u, x => x.bj), caribeRanking: rank(u, x => x.caribe), ranking: rank(u, x => x.stats),
     games: u ? db.games.filter(g => u.id in g.net).sort((a, b) => b.end - a.end).slice(0, 30).map(g => ({
       id: g.id, kind: g.kind || 'poker', table: g.table, start: g.start, end: g.end, count: g.count, net: g.net[u.id],
       hands: g.hands.filter(h => h.players.some(p => p.pid === u.id)).slice(-20).reverse().map(h => g.kind === 'blackjack' ? {
         no: h.no, dealer: h.dealer, text: h.text, log: h.log, players: h.players.map(p => ({ name: p.name, me: p.pid === u.id, net: p.net, hands: p.hands }))
+      } : g.kind === 'caribe' ? {
+        no: h.no, dealer: h.dealer, text: h.text, log: h.log, players: h.players.map(p => ({ name: p.name, me: p.pid === u.id, net: p.net, folded: p.folded, result: p.result, cards: p.pid === u.id || !p.folded ? p.cards : null }))
       } : ({
         no: h.no, pot: h.pot, board: h.board, text: h.text, log: h.log,
         players: h.players.map(p => ({ name: p.name, me: p.pid === u.id, net: p.net, folded: p.folded, cards: p.pid === u.id || p.shown ? p.cards : null }))
@@ -103,10 +109,10 @@ const POST = {
     // Al abrir otra mesa se cierran las tuyas en las que ya no queda nadie
     for (const t of tables.values()) if (t.owner === u.id && !watched(t)) closeTable(t);
     if (tables.size >= 100 || [...tables.values()].filter(t => t.owner === u.id).length >= 3) throw new Oops('Ya tienes tres mesas abiertas. Cierra alguna antes de crear otra');
-    const bj = b.game === 'blackjack', size = [2, 4, 6].includes(b.size) || bj && b.size === 1 ? b.size : 6, bb = [10, 20, 50].includes(b.bb) ? b.bb : 10;
+    const Game = { blackjack: BlackjackTable, caribe: CaribbeanTable }[b.game] || Table, size = [2, 4, 6].includes(b.size) || Game !== Table && b.size === 1 ? b.size : 6, bb = [10, 20, 50].includes(b.bb) ? b.bb : 10;
     const bots = Math.max(0, Math.min(size - 1, Number.isInteger(b.bots) ? b.bots : 0));
     let code; do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPRSTUVWXYZ'[randomInt(23)]).join(''); while (tables.has(code));
-    const t = new (bj ? BlackjackTable : Table)({ code, name: text(b.name, 2, 30, 'Nombre de la mesa'), sb: bb / 2, bb, size, bots, coach: !!b.coach, isPublic: !b.private, owner: u.id }, hooks);
+    const t = new Game({ code, name: text(b.name, 2, 30, 'Nombre de la mesa'), sb: bb / 2, bb, size, bots, coach: !!b.coach, isPublic: !b.private, owner: u.id }, hooks);
     tables.set(code, t); t.sit(u.id, u.name); broadcast('tables'); return { code };
   },
   sit(u, b) { const t = tableOf(b.code); t.sit(u.id, u.name); broadcast('tables'); },
@@ -121,7 +127,7 @@ const POST = {
     t.seats[i].timeouts = 0; t.act(i, b.type, b.amount);
   },
 
-  quiz(u, b) { const s = b.game === 'blackjack' ? bjOf(u) : u.stats; s.quiz++; if (b.ok === true) s.quizOk++; store.save(); return { quiz: s.quiz, quizOk: s.quizOk }; },
+  quiz(u, b) { const s = statsOf(u, b.game); s.quiz++; if (b.ok === true) s.quizOk++; store.save(); return { quiz: s.quiz, quizOk: s.quizOk }; },
 
   poll(u, b) {
     const options = (Array.isArray(b.options) ? b.options : []).filter(o => typeof o === 'string' && o.trim()).map(o => text(o, 1, 60, 'Opción'));

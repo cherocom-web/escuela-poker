@@ -1,6 +1,6 @@
 # Escuela de Póker y Blackjack
 
-Web para aprender Texas Hold'em y blackjack con fichas ficticias: reglas, ejercicios, calculadora, mesas contra bots, agenda y estadísticas.
+Web para aprender Texas Hold'em, póker caribeño y blackjack con fichas ficticias: reglas, ejercicios, calculadora, mesas contra bots, agenda y estadísticas.
 
 **Abrir:** https://cherocom-web.github.io/escuela-poker/
 

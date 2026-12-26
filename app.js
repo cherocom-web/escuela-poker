@@ -2,6 +2,7 @@ import { RANKS, SUITS, cardName, parse, equity, exactEquity, deckWithout, descri
 import { net, start, get, post, connect, listen as subscribe } from './net.js';
 import { RANKING, STEPS, TERMS, QUIZ } from './lessons.js';
 import blackjack, { BJ_QUIZ } from './blackjack-ui.js';
+import caribe, { CAR_QUIZ } from './caribe-ui.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const main = $('#main'), dlg = $('#dlg');
@@ -101,7 +102,7 @@ function pollHTML(p) {
 }
 
 // ---------- mesas ----------
-const tableRow = t => `<li><div><h3>${esc(t.name)}</h3><p>${t.game === 'blackjack' ? 'Blackjack' : 'Póker'}. ${plural(t.people, 'persona', 'personas')}${t.bots ? `, ${plural(t.bots, 'bot', 'bots')}` : ''} de ${t.size}. ${t.game === 'blackjack' ? `Apuesta mínima ${t.bb}` : `Ciegas ${t.sb}/${t.bb}`}${t.coach ? '. Con consejos' : ''}</p></div><a class="btn small" href="#/mesa/${t.code}">Entrar</a></li>`;
+const tableRow = t => `<li><div><h3>${esc(t.name)}</h3><p>${{ blackjack: 'Blackjack', caribe: 'Póker caribeño' }[t.game] || 'Póker'}. ${plural(t.people, 'persona', 'personas')}${t.bots ? `, ${plural(t.bots, 'bot', 'bots')}` : ''} de ${t.size}. ${t.game !== 'poker' ? `Apuesta mínima ${t.bb}` : `Ciegas ${t.sb}/${t.bb}`}${t.coach ? '. Con consejos' : ''}</p></div><a class="btn small" href="#/mesa/${t.code}">Entrar</a></li>`;
 
 const page = (k, title, tools, body) => `<div class="pg p-${k}"><header class="ph"><h1>${title}</h1>${tools}</header><div class="wrap">${body}</div></div>`;
 const connectBox = why => net.pages ? '' : net.local ? `<form data-form="connect" class="link-up"><div><h2>Jugar con otras personas</h2><p>${why}</p></div><div class="inline"><label>Dirección<input name="address" required autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="url" placeholder="192.168.1.20:3000" value="${esc(localStorage.getItem('servidor') || '')}"></label><button class="btn">Conectar</button></div></form>` : '';
@@ -112,12 +113,12 @@ const views = {
     const poll = po.find(x => x.open), li = (s, h, t) => `<li><a href="#/${h}">${t}<i aria-hidden="true">${s}\uFE0E</i></a></li>`;
     const tall = (img, t, d, cta, go) => `<${go.startsWith('#') ? `a href="${go}"` : `button data-do="practice" ${go}`} class="tall"><img src="${img}" alt="" loading="lazy"><span class="cap"><b>${t}</b><span class="more"><span>${d}</span><em>${cta}</em></span></span></${go.startsWith('#') ? 'a' : 'button'}>`;
     const night = v => upcoming(v, 4).map(({ e, d }) => { const g = e.going[d] || { n: 0 }, dt = fromIso(d); return `<li><time datetime="${d}">${dt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}</time><h3>${esc(e.title)}</h3><p>${cap(DAYS[dt.getDay()])}${e.time ? ', ' + e.time : ''}${e.sample ? '. Ejemplo' : ''}</p><button class="go" aria-pressed="${!!g.mine}" data-do="going" data-id="${e.id}" data-d="${d}">${g.mine ? 'Voy' : 'Me interesa'}</button></li>`; }).join('') || '<li>No hay citas próximas.</li>';
-    main.innerHTML = `<section class="hero"><h1>Escuela de póker<br>y blackjack</h1><p>Aprende las reglas, juega gratis<br>y ven a la mesa sabiendo.</p><div class="row"><button class="btn" data-do="practice">Jugar al póker</button><button class="btn" data-do="practice" data-g="blackjack">Jugar al blackjack</button></div></section>
+    main.innerHTML = `<section class="hero"><h1>Escuela de póker<br>y blackjack</h1><p>Aprende las reglas, juega gratis<br>y ven a la mesa sabiendo.</p><div class="row"><button class="btn" data-do="practice">Jugar al póker</button><button class="btn" data-do="practice" data-g="blackjack">Jugar al blackjack</button><button class="btn" data-do="practice" data-g="caribe">Jugar al caribeño</button></div></section>
       <section class="band sand"><div class="in duo"><div><h2>¿Pagas o te retiras?</h2><p class="lead">Una mano real y una decisión. Resuélvela y te contamos por qué.</p><div id="spot">${spotHTML()}</div></div>
         <button class="poster" data-do="practice"><img src="arte/cm-claro.png" alt="" width="70"><span class="fan" aria-hidden="true">${cards(parse('Ah Ks Qd Jc'))}</span><b>POKER</b><span class="th">Texas Hold’em</span><span class="note">Tú contra cinco bots, con consejos en cada turno.</span><span class="btn fill">Juega gratis</span></button></div></section>
       <section class="band marble"><div class="in night"><div class="right"><h2>Casino Menorca:<br>llega a la mesa sabiendo jugar</h2><p>Empieza por las reglas, practica sin prisa y consulta tus aciertos. Todo con fichas ficticias.</p><ul class="suits">${li('♠', 'aprender', 'Reglas del póker')}${li('♥', 'aprender/blackjack', 'Reglas del blackjack')}${li('♣', 'aprender/entrenar', 'Ejercicios')}${li('♦', 'aprender/calculadora', 'Calculadora')}</ul><a class="btn line" href="#/aprender">Ver más</a></div>
         <div class="pics"><img src="fotos/tapete.webp" alt="Tapete azul de póker con el logotipo de Casino Menorca" loading="lazy"><img src="fotos/ruleta.webp" alt="Tapete de ruleta de Casino Menorca" loading="lazy"><img src="fotos/poker.webp" alt="Mesa de Texas Hold’em de Casino Menorca" loading="lazy"></div></div></section>
-      <section class="band sand"><div class="in"><h2>Elige cómo quieres jugar</h2><p class="lead">${tb.length ? `Ahora hay ${plural(tb.length, 'mesa abierta', 'mesas abiertas')}.` : 'Practica por tu cuenta o monta una mesa con quien quieras.'}</p><div class="talls">${tall('fotos/poker-alta.webp', 'Póker Texas Hold’em', 'Mesa de seis con cinco bots. La app te dice cuánto ganas de media en cada mano.', 'Jugar', '')}${tall('fotos/blackjack-alta.webp', 'Blackjack contra la banca', 'Pide, plántate, dobla o separa. Después de cada decisión ves si era la mejor.', 'Jugar', 'data-g="blackjack"')}${tall('arte/aprender.svg', 'Mesa con amigos', 'Crea una mesa, elige las ciegas y comparte el código.', 'Crear mesa', '#/jugar')}${tall('arte/datos.svg', 'Tus estadísticas', 'Manos ganadas, balance de fichas y aciertos, partida a partida.', 'Ver datos', '#/estadisticas')}</div></div></section>
+      <section class="band sand"><div class="in"><h2>Elige cómo quieres jugar</h2><p class="lead">${tb.length ? `Ahora hay ${plural(tb.length, 'mesa abierta', 'mesas abiertas')}.` : 'Practica por tu cuenta o monta una mesa con quien quieras.'}</p><div class="talls">${tall('fotos/poker-alta.webp', 'Póker Texas Hold’em', 'Mesa de seis con cinco bots. La app te dice cuánto ganas de media en cada mano.', 'Jugar', '')}${tall('fotos/blackjack-alta.webp', 'Blackjack contra la banca', 'Pide, plántate, dobla o separa. Después de cada decisión ves si era la mejor.', 'Jugar', 'data-g="blackjack"')}${tall('fotos/caribe-alta.webp', 'Póker caribeño', 'Cinco cartas contra la banca. Decides una sola vez: seguir o retirarte.', 'Jugar', 'data-g="caribe"')}${tall('arte/aprender.svg', 'Mesa con amigos', 'Crea una mesa, elige las ciegas y comparte el código.', 'Crear mesa', '#/jugar')}</div></div></section>
       <section class="band pale"><div class="in casino"><div><h2 class="giant">CASINO<br>NIGHT!</h2><h3>Próximas citas en la agenda</h3><p>Torneos, mesas y clases. Las citas de ejemplo no son oficiales.</p><a class="btn line" href="#/agenda">Ver agenda</a></div><ul class="dates">${night(ev)}</ul></div></section>
       ${poll ? `<section class="band marble"><div class="in ask"><div class="right"><h2>Tu opinión cuenta</h2><p>Vota y mira qué piensa el resto.</p><a class="btn line" href="#/comunidad">Ver más encuestas</a></div><div id="h-po">${pollHTML(poll)}</div></div></section>` : ''}`;
     onChanged = async k => { if (k !== 'polls' && k !== 'agenda') return; const v = await get(k); if (route !== '') return;
@@ -125,27 +126,27 @@ const views = {
   },
 
   aprender(a, b) {
-    const isBj = a === 'blackjack', sub = (isBj ? b : a) || 'reglas', base = isBj ? '#/aprender/blackjack/' : '#/aprender/';
+    const game = GAMES[a] ? a : '', G = GAMES[game], sub = (game ? b : a) || 'reglas', base = game ? `#/aprender/${game}/` : '#/aprender/';
     const tabs = [['reglas', 'Reglas'], ['entrenar', 'Entrenar'], ['calculadora', 'Calculadora']];
-    main.innerHTML = page('aprender', 'Aprender', `${seg([['#/aprender', 'Póker', !isBj], ['#/aprender/blackjack', 'Blackjack', isBj]], 'Juego')}<nav class="tabs" aria-label="Aprender">${tabs.map(([k, t]) => `<a href="${base}${k}" ${k === sub ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`, '<div id="sub"></div>');
-    const pages = isBj ? { reglas: bj.rules, entrenar: el => train(el, true), calculadora: bj.calc } : { reglas: rules, entrenar: train, calculadora: calc };
+    main.innerHTML = page('aprender', 'Aprender', `${gameSeg('aprender', game)}<nav class="tabs" aria-label="Aprender">${tabs.map(([k, t]) => `<a href="${base}${k}" ${k === sub ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`, '<div id="sub"></div>');
+    const pages = { reglas: G.ui.rules, entrenar: el => train(el, game), calculadora: G.ui.calc };
     (pages[sub] || pages.reglas)($('#sub'));
   },
 
   async jugar() {
     const paint = async () => { const t = await get('tables'), el = $('#tb'); if (el) el.innerHTML = t.map(tableRow).join('') || '<li class="none">Ahora no hay mesas públicas. Crea la primera.</li>'; };
-    main.innerHTML = page('jugar', 'Jugar', '', `<div class="games"><button class="game-c poker" data-do="practice"><span class="cs" aria-hidden="true">${cards(parse('As Ah'))}</span><b>Póker</b><span>Contra cinco bots, con consejos</span></button><button class="game-c black" data-do="practice" data-g="blackjack"><span class="cs" aria-hidden="true">${cards(parse('Ad Kc'))}</span><b>Blackjack</b><span>Contra la banca, con consejos</span></button></div>
+    main.innerHTML = page('jugar', 'Jugar', '', `<div class="games"><button class="game-c poker" data-do="practice"><span class="cs" aria-hidden="true">${cards(parse('As Ah'))}</span><b>Póker</b><span>Contra cinco bots, con consejos</span></button><button class="game-c black" data-do="practice" data-g="blackjack"><span class="cs" aria-hidden="true">${cards(parse('Ad Kc'))}</span><b>Blackjack</b><span>Contra la banca, con consejos</span></button><button class="game-c car" data-do="practice" data-g="caribe"><b>Póker caribeño</b><span>Cinco cartas contra la banca</span></button></div>
       ${connectBox('Escribe la dirección que muestra el ordenador donde está abierta.')}<div class="split"><div ${net.local ? 'hidden' : ''}><h2>Mesas abiertas</h2><ul class="list" id="tb"></ul>
       <form data-form="join" class="inline"><label>Código de mesa privada<input name="code" required minlength="4" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD"></label><button class="btn quiet">Entrar</button></form></div>
       <form data-form="table" class="panel"><h2>Crear una mesa</h2>
-      <label>Juego<select name="game"><option value="poker">Póker</option><option value="blackjack">Blackjack</option></select></label>
+      <label>Juego<select name="game"><option value="poker">Póker</option><option value="blackjack">Blackjack</option><option value="caribe">Póker caribeño</option></select></label>
       <label>Nombre<input name="name" required minlength="2" maxlength="30" value="${me ? esc(('Mesa de ' + me.name).slice(0, 30)) : 'Mesa de amigos'}"></label>
       <div class="two"><label>Sitios<select name="size"><option>2</option><option>4</option><option selected>6</option></select></label><label>Bots<select name="bots"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label></div>
       <label><span id="bb-l">Ciegas</span><select name="bb"><option value="10">5/10</option><option value="20">10/20</option><option value="50">25/50</option></select></label>
       <label class="check"><input type="checkbox" name="coach" checked> Mostrar consejos a los jugadores</label><label class="check"><input type="checkbox" name="private"> Privada, solo con código</label>
       <button class="btn">Crear mesa</button><p class="note">Cada jugador empieza con entre 1.000 y 5.000 fichas ficticias, según la mesa.</p></form></div>`);
     if (net.local) { $('[name=private]').closest('label').hidden = true; $('[data-form=table] h2').textContent = 'Mesa a tu medida'; $('[name=bots]').options[0].remove(); }
-    $('[name=game]').onchange = e => { const b = e.target.value === 'blackjack'; $('#bb-l').textContent = b ? 'Apuesta mínima' : 'Ciegas'; [...$('[name=bb]').options].forEach(o => { o.textContent = b ? o.value : `${o.value / 2}/${o.value}`; }); };
+    $('[name=game]').onchange = e => { const b = e.target.value !== 'poker'; $('#bb-l').textContent = b ? 'Apuesta mínima' : 'Ciegas'; [...$('[name=bb]').options].forEach(o => { o.textContent = b ? o.value : `${o.value / 2}/${o.value}`; }); };
     await paint(); onChanged = k => k === 'tables' && paint();
   },
 
@@ -209,10 +210,10 @@ const views = {
   },
 
   async estadisticas(sub) {
-    const all = await get('stats'), isBj = sub === 'blackjack', s = { me: isBj ? all.bj : all.me, ranking: isBj ? all.bjRanking : all.ranking, games: all.games.filter(g => (g.kind === 'blackjack') === isBj) };
-    main.innerHTML = page('estadisticas', 'Tus datos', seg([['#/estadisticas', 'Póker', !isBj], ['#/estadisticas/blackjack', 'Blackjack', isBj]], 'Juego'), `${s.me?.hands || s.me?.quiz ? tiles(isBj ? bj.statTiles(s.me) : pokerTiles(s.me)) + curve(s.me.curve) : '<p class="none">Cuando juegues tu primera mano verás aquí tus números. <button class="link" data-do="practice" data-g="' + (isBj ? 'blackjack' : '') + '">Jugar ahora</button></p>'}
+    const all = await get('stats'), game = GAMES[sub] ? sub : '', G = GAMES[game], s = { me: all[G.me], ranking: all[G.ranking], games: all.games.filter(g => g.kind === (game || 'poker')) };
+    main.innerHTML = page('estadisticas', 'Tus datos', gameSeg('estadisticas', game), `${s.me?.hands || s.me?.quiz ? tiles(G.ui.statTiles(s.me)) + curve(s.me.curve) : '<p class="none">Cuando juegues tu primera mano verás aquí tus números. <button class="link" data-do="practice" data-g="' + game + '">Jugar ahora</button></p>'}
       <div class="split even"><section><h2>Tus partidas</h2>${s.games.map(g => `<details class="game"><summary><span>${esc(g.table)}<small>${new Date(g.start).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, ${plural(g.count, 'mano', 'manos')}</small></span><b class="${g.net < 0 ? 'neg' : g.net ? 'pos' : ''}">${signed(g.net)}</b></summary>
-        ${g.hands.map(h => { const p = h.players.find(x => x.me); return `<details class="hand"><summary><span>Mano ${h.no}<small>${esc(h.text)}</small></span><b class="${p.net < 0 ? 'neg' : p.net ? 'pos' : ''}">${signed(p.net)}</b></summary>${isBj ? bj.replay(h) : `<div class="replay"><div class="cs">${cards(h.board, 'mini') || 'Terminó antes del flop'}</div><ul>${h.players.map(x => `<li>${x.cards ? cards(x.cards, 'mini') : card(null, 'mini').repeat(2)} <span>${esc(x.name)}${x.folded ? ', se retiró' : ''}</span> <b>${signed(x.net)}</b></li>`).join('')}</ul><ol>${h.log.map(l => `<li>${esc(l.replace('--- ', ''))}</li>`).join('')}</ol></div>`}</details>`; }).join('')}</details>`).join('') || '<p class="none">Aún no has jugado ninguna partida.</p>'}</section>
+        ${g.hands.map(h => { const p = h.players.find(x => x.me); return `<details class="hand"><summary><span>Mano ${h.no}<small>${esc(h.text)}</small></span><b class="${p.net < 0 ? 'neg' : p.net ? 'pos' : ''}">${signed(p.net)}</b></summary>${game ? G.ui.replay(h) : `<div class="replay"><div class="cs">${cards(h.board, 'mini') || 'Terminó antes del flop'}</div><ul>${h.players.map(x => `<li>${x.cards ? cards(x.cards, 'mini') : card(null, 'mini').repeat(2)} <span>${esc(x.name)}${x.folded ? ', se retiró' : ''}</span> <b>${signed(x.net)}</b></li>`).join('')}</ul><ol>${h.log.map(l => `<li>${esc(l.replace('--- ', ''))}</li>`).join('')}</ol></div>`}</details>`; }).join('')}</details>`).join('') || '<p class="none">Aún no has jugado ninguna partida.</p>'}</section>
       <section><h2>Clasificación</h2>${s.ranking.length ? `<table><thead><tr><th>Jugador</th><th>Manos</th><th>Ganadas</th><th>Fichas</th></tr></thead><tbody>${s.ranking.map(r => `<tr class="${r.me ? 'me' : ''}"><th scope="row">${esc(r.name)}</th><td>${nf(r.hands)}</td><td>${pct(r.won / r.hands)}</td><td>${signed(r.net)}</td></tr>`).join('')}</tbody></table>` : '<p class="none">Todavía no ha jugado nadie.</p>'}</section></div>`);
     onChanged = () => {};
   }
@@ -241,15 +242,15 @@ function rules(el) {
   };
   paint(); local.step = b => { k = (k + Number(b.dataset.v)) % STEPS.length; paint(); $(`#wk [data-v="${b.dataset.v}"]:not(:disabled)`)?.focus({ preventScroll: true }) ?? $('#wk [data-v="1"]').focus({ preventScroll: true }); };
 }
-function train(el, isBj) {
-  const QS = isBj ? BJ_QUIZ : QUIZ;
+function train(el, game) {
+  const G = GAMES[game], QS = G.quiz;
   let order = [], q, ok = 0, n = 0, done = null;
   const next = () => { if (!order.length) { order = QS.map((_, i) => i); for (let i = order.length - 1; i > 0; i--) { const j = rnd(i + 1); [order[i], order[j]] = [order[j], order[i]]; } } q = QS[order.pop()]; done = null; };
-  el.innerHTML = `<div class="split even"><section class="panel quiz" id="qz"></section><section id="${isBj ? 'bjspot' : 'spot'}" class="felt">${isBj ? bj.spotHTML() : spotHTML()}</section></div>`;
+  el.innerHTML = `<div class="split even"><section class="panel quiz" id="qz"></section><section id="${G.spot}" class="felt">${G.ui.spotHTML()}</section></div>`;
   const paint = () => { $('#qz').innerHTML = `<h2>Pregunta rápida</h2><p class="q">${esc(q[0])}</p><div class="opts">${q[1].map((o, i) => `<button class="opt ${done === null ? '' : i === q[2] ? 'good' : i === done ? 'bad' : ''}" ${done === null ? '' : 'disabled'} data-do="quiz" data-v="${i}"><span>${esc(o)}</span>${done === null ? '' : i === q[2] ? '<b>Correcta</b>' : i === done ? '<b>Tu respuesta</b>' : ''}</button>`).join('')}</div>
     ${done === null ? '' : `<p role="status">${q[3]}</p><button class="btn" data-do="quiz-next">Siguiente pregunta</button>`}<p class="meta">${n ? `${ok} de ${n} correctas` : `${QS.length} preguntas de reglas y estrategia`}</p>`; };
   next(); paint();
-  Object.assign(local, { quiz(b) { done = Number(b.dataset.v); n++; const good = done === q[2]; if (good) ok++; recordQuiz(good, isBj ? 'blackjack' : undefined); paint(); $('[data-do=quiz-next]').focus(); }, 'quiz-next'() { next(); paint(); $('#qz .opt').focus(); } });
+  Object.assign(local, { quiz(b) { done = Number(b.dataset.v); n++; const good = done === q[2]; if (good) ok++; recordQuiz(good, game || undefined); paint(); $('[data-do=quiz-next]').focus(); }, 'quiz-next'() { next(); paint(); $('#qz .opt').focus(); } });
 }
 function calc(el) {
   let hand = parse('Ah Kh'), board = [], riv = 1;
@@ -272,8 +273,8 @@ function calc(el) {
 // ---------- mesa ----------
 let table = {};
 function showTable(t) {
-  $('#room').classList.toggle('blue', t.game === 'blackjack'); if (net.local) $('[data-do=copy]').style.visibility = 'hidden';
-  if (t.game === 'blackjack') return bj.show(t);
+  $('#room').classList.toggle('blue', t.game !== 'poker'); if (net.local) $('[data-do=copy]').style.visibility = 'hidden';
+  if (t.game !== 'poker') return GAMES[t.game].ui.show(t);
   table.t = t; const n = t.size, me0 = t.you >= 0 ? t.you : 0, fresh = t.handNo !== table.hand, from = fresh ? 0 : table.board;
   $('#t-name').textContent = t.name;
   const places = { 2: [0, 3], 4: [0, 1, 3, 5], 6: [0, 1, 2, 3, 4, 5] }[n];
@@ -334,7 +335,7 @@ const actions = {
     if (me.admin) { me = await post('adminout'); paintMe(); toast('Has salido de gestión'); return go(); }
     openDialog(`<form data-form="admin"><h2 id="dlg-t">Gestión</h2><p>Permite editar la agenda y moderar la comunidad. El PIN está en el servidor, en data/config.json.</p><label>PIN<input name="pin" type="password" inputmode="numeric" required autocomplete="off"></label><p class="err" role="alert"></p><div class="row"><button class="btn">Entrar</button><button type="button" class="btn quiet" data-do="close">Cancelar</button></div></form>`);
   },
-  async practice(b) { if (!await needUser()) return; if (b.dataset.g === 'blackjack') location.hash = '#/mesa/' + (await post('table', { name: 'Práctica de ' + me.name, game: 'blackjack', size: 1, bots: 0, bb: 10, coach: true, private: true })).code; else location.hash = '#/mesa/' + (await post('table', { name: 'Práctica de ' + me.name, size: 6, bots: 5, bb: 10, coach: true, private: true })).code; },
+  async practice(b) { if (!await needUser()) return; const game = b.dataset.g; if (game) location.hash = '#/mesa/' + (await post('table', { name: 'Práctica de ' + me.name, game, size: 1, bots: 0, bb: 10, coach: true, private: true })).code; else location.hash = '#/mesa/' + (await post('table', { name: 'Práctica de ' + me.name, size: 6, bots: 5, bb: 10, coach: true, private: true })).code; },
   spot(b) { spot.answer = b.dataset.v; recordQuiz((spot.answer === 'call') === spot.eq > spot.need); paintSpot(); },
   'spot-next'() { spot = newSpot(); paintSpot(); },
   async vote(b) { if (await needUser()) await post('vote', { id: b.dataset.id, option: +b.dataset.v }); },
@@ -349,8 +350,15 @@ const actions = {
   size: b => table.set(+b.dataset.v),
   async copy(b) { const u = `${location.origin}/#/mesa/${b.dataset.c}`; try { await navigator.clipboard.writeText(u); toast('Enlace copiado. Envíaselo a tus amigos'); } catch { toast(u); } }
 };
-const bj = blackjack({ $, esc, nf, pct, signed, plural, card, cards, post, toast, setLocal: o => Object.assign(local, o), table: () => table, quiz: recordQuiz, avatar });
-Object.assign(actions, bj.actions);
+const kit = { $, esc, nf, pct, signed, plural, card, cards, post, toast, setLocal: o => Object.assign(local, o), table: () => table, quiz: recordQuiz, avatar };
+const bj = blackjack(kit), car = caribe(kit);
+Object.assign(actions, bj.actions, car.actions);
+const GAMES = {
+  '': { name: 'Póker', quiz: QUIZ, spot: 'spot', me: 'me', ranking: 'ranking', ui: { rules, calc, spotHTML, statTiles: pokerTiles } },
+  blackjack: { name: 'Blackjack', quiz: BJ_QUIZ, spot: 'bjspot', me: 'bj', ranking: 'bjRanking', ui: bj },
+  caribe: { name: 'Caribeño', quiz: CAR_QUIZ, spot: 'carspot', me: 'caribe', ranking: 'caribeRanking', ui: car }
+};
+const gameSeg = (view, game) => seg(Object.entries(GAMES).map(([k, g]) => [`#/${view}${k ? '/' + k : ''}`, g.name, k === game]), 'Juego');
 const sure = m => confirm(m);
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-do]'); if (!b) return;
